@@ -390,7 +390,7 @@
     "visual-critique@designer-skills": false,
     "visual-explainer@visual-explainer-marketplace": false,
     "what-s-agent-doing@anthropic-plugin-directory": false,
-    "textfold@textfold": true
+    "textfold@textfold": false
   },
   "extraKnownMarketplaces": {
     "addy-agent-skills": {
