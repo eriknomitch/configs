@@ -1,0 +1,20 @@
+{
+  "document": { "margin": 0 },
+  "heading": { "bold": true, "color": "141" },
+  "h1": { "prefix": "▍ " },
+  "h2": { "prefix": "▍ " },
+  "h3": { "prefix": "▍ " },
+  "h4": { "prefix": "▍ " },
+  "strong": { "bold": true },
+  "emph": { "italic": true },
+  "strikethrough": { "crossed_out": true },
+  "block_quote": { "indent": 1, "indent_token": "│ ", "color": "245" },
+  "item": { "block_prefix": "• " },
+  "enumeration": { "block_prefix": ". " },
+  "code": { "color": "180", "background_color": "236", "prefix": " ", "suffix": " " },
+  "code_block": { "color": "250", "margin": 0 },
+  "link": { "color": "75", "underline": true },
+  "link_text": { "color": "75", "bold": true },
+  "hr": { "color": "240", "format": "────────" },
+  "table": {}
+}

@@ -93,11 +93,14 @@ _ensure_symbolic_link gitconfig ~/.gitconfig
 test -d ~/.claude/hooks || mkdir -p ~/.claude/hooks
 test -d ~/.claude/scripts || mkdir -p ~/.claude/scripts
 test -d ~/.claude/skills || mkdir -p ~/.claude/skills
+test -d ~/.claude/output-styles || mkdir -p ~/.claude/output-styles
 _ensure_symbolic_link claude/settings.json ~/.claude/settings.json
 _ensure_symbolic_link claude/hooks/notify.sh ~/.claude/hooks/notify.sh
 _ensure_symbolic_link claude/hooks/asdf-path.sh ~/.claude/hooks/asdf-path.sh
 _ensure_symbolic_link claude/hooks/check-symlinks.sh ~/.claude/hooks/check-symlinks.sh
 _ensure_symbolic_link claude/hooks/save-report.sh ~/.claude/hooks/save-report.sh
+_ensure_symbolic_link claude/hooks/ansi-color.sh ~/.claude/hooks/ansi-color.sh
+_ensure_symbolic_link claude/output-styles/color.md ~/.claude/output-styles/color.md
 _ensure_symbolic_link claude/hooks/sounds ~/.claude/hooks/sounds
 _ensure_symbolic_link claude/scripts/backfill-report-index.sh ~/.claude/scripts/backfill-report-index.sh
 _ensure_symbolic_link claude/scripts/cc-activity-log.sh ~/.claude/scripts/cc-activity-log.sh

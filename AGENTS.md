@@ -134,6 +134,8 @@ This repo also publishes the user's global Claude Code config to `~/.claude/` vi
 - `claude/hooks/asdf-path.sh` → `~/.claude/hooks/asdf-path.sh`: SessionStart hook that puts asdf on PATH
 - `claude/hooks/check-symlinks.sh` → `~/.claude/hooks/check-symlinks.sh`: SessionStart hook that warns when a `claude/` path listed in `.bin/ensure-symbolic-links` is no longer a symlink
 - `claude/hooks/save-report.sh` → `~/.claude/hooks/save-report.sh`: Stop hook that archives report-like responses to `~/.claude/reports/`
+- `claude/hooks/ansi-color.sh` → `~/.claude/hooks/ansi-color.sh`: MessageDisplay hook that renders `{color}...{/}` tags in replies as ANSI colors (display-only). `touch ~/.claude/hooks/ansi-color.off` disables it; `touch ~/.claude/hooks/ansi-color.glow` runs text through glow first with `claude/hooks/glow-style.json` (experimental)
+- `claude/output-styles/color.md` → `~/.claude/output-styles/color.md`: output style that tells Claude when to use those tags
 - `claude/scripts/cc-activity-log.sh` → `~/.claude/scripts/cc-activity-log.sh`: per-session activity log in `~/.claude/activity/`
 - `claude/scripts/backfill-report-index.sh` → `~/.claude/scripts/backfill-report-index.sh`: rebuilds `~/.claude/reports/INDEX.jsonl`
 

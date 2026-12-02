@@ -1,16 +1,15 @@
 {
   "env": {
-    "FORCE_AUTOUPDATE_PLUGINS": "1",
-    "REPORT_MODE": "judge",
     "_ZO_DOCTOR": "0",
     "CLAUDE_CODE_SHELL": "/opt/homebrew/bin/zsh",
-    "CLAUDE_SEO_DATA_DIR": "/Users/erik/.claude/plugins/data/claude-seo-agricidaniel-claude-seo"
+    "CLAUDE_SEO_DATA_DIR": "/Users/erik/.claude/plugins/data/claude-seo-agricidaniel-claude-seo",
+    "FORCE_AUTOUPDATE_PLUGINS": "1",
+    "REPORT_MODE": "judge"
   },
   "includeCoAuthoredBy": false,
   "permissions": {
     "defaultMode": "auto"
   },
-  "model": "fable",
   "skillOverrides": {
     "a-b-test-design": "off",
     "ab-testing": "off",
@@ -237,17 +236,24 @@
     "zeigarnik-effect": "off"
   },
   "hooks": {
-    "SessionStart": [
+    "MessageDisplay": [
       {
-        "matcher": "startup",
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/asdf-path.sh"
-          },
+            "command": "~/.claude/hooks/ansi-color.sh"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
+        "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/check-symlinks.sh"
+            "command": "~/.claude/hooks/notify.sh",
+            "async": true
           }
         ]
       }
@@ -262,12 +268,27 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
+    "SessionEnd": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/scripts/cc-activity-log.sh"
+            "command": "/usr/bin/env node /Users/erik/.tokentracker/bin/notify.cjs --source=claude"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/asdf-path.sh"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/check-symlinks.sh"
           }
         ]
       }
@@ -312,24 +333,12 @@
         ]
       }
     ],
-    "Notification": [
-      {
-        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/notify.sh",
-            "async": true
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
+    "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/env node /Users/erik/.tokentracker/bin/notify.cjs --source=claude"
+            "command": "~/.claude/scripts/cc-activity-log.sh"
           }
         ]
       }
@@ -341,148 +350,53 @@
     "padding": 0
   },
   "enabledPlugins": {
-    "visual-explainer@visual-explainer-marketplace": false,
-    "interface-design@interface-design": false,
-    "slack@claude-plugins-official": true,
-    "vercel-plugin@vercel": false,
-    "cli-anything@cli-anything": false,
-    "skill-creator@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": false,
-    "code-simplifier@claude-plugins-official": false,
+    "assumption-tracker@my-claude-code-mods": true,
+    "browse@browserbase": false,
+    "cc-plugin-you-should-know@builtin": true,
+    "clangd-lsp@claude-plugins-official": false,
+    "claude-code-setup@claude-plugins-official": false,
+    "claude-hud@claude-hud": true,
     "claude-md-management@claude-plugins-official": true,
+    "claude-seo@agricidaniel-claude-seo": true,
+    "clean-view@clean-view": true,
+    "cli-anything@cli-anything": false,
+    "cloudflare@cloudflare": false,
+    "code-simplifier@claude-plugins-official": false,
+    "codex@openai-codex": true,
+    "composio@composio": true,
+    "decision-ledger@my-claude-code-mods": true,
+    "design-ops@designer-skills": false,
+    "design-research@designer-skills": false,
+    "designer-toolkit@designer-skills": false,
     "explanatory-output-style@claude-plugins-official": true,
     "firecrawl@claude-plugins-official": false,
-    "browse@browserbase": false,
-    "obsidian@obsidian-skills": false,
-    "claude-code-setup@claude-plugins-official": false,
-    "security-guidance@claude-plugins-official": true,
-    "paper-desktop@paper": false,
-    "vanta-mcp-plugin@claude-plugins-official": false,
-    "claude-hud@claude-hud": true,
-    "codex@openai-codex": true,
-    "cloudflare@cloudflare": false,
+    "frontend-design@claude-plugins-official": false,
     "i-have-adhd@i-have-adhd": true,
-    "composio@composio": true,
-    "clangd-lsp@claude-plugins-official": false,
-    "ui-theme-designer@claude-plugins-official": false,
-    "typesafe@typesafe-ai": true,
-    "claude-seo@agricidaniel-claude-seo": true,
-    "posthog@posthog": false,
-    "ux-strategy@designer-skills": false,
-    "design-research@designer-skills": false,
-    "ui-design@designer-skills": false,
-    "design-ops@designer-skills": false,
-    "designer-toolkit@designer-skills": false,
-    "visual-critique@designer-skills": false,
     "interaction-design@designer-skills": false,
+    "interface-design@interface-design": false,
     "mod-finder@aidojo": false,
-    "decision-ledger@my-claude-code-mods": true,
-    "assumption-tracker@my-claude-code-mods": true,
-    "cc-plugin-you-should-know@builtin": true,
+    "obsidian@obsidian-skills": false,
+    "paper-desktop@paper": false,
+    "posthog@posthog": false,
+    "security-guidance@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": true,
+    "slack@claude-plugins-official": true,
+    "typesafe@typesafe-ai": true,
+    "ui-design@designer-skills": false,
+    "ui-theme-designer@claude-plugins-official": false,
+    "ux-strategy@designer-skills": false,
+    "vanta-mcp-plugin@claude-plugins-official": false,
+    "vercel-plugin@vercel": false,
+    "visual-critique@designer-skills": false,
+    "visual-explainer@visual-explainer-marketplace": false,
     "what-s-agent-doing@anthropic-plugin-directory": false,
-    "clean-view@clean-view": true
+    "textfold@textfold": true
   },
   "extraKnownMarketplaces": {
-    "interface-design": {
-      "source": {
-        "source": "github",
-        "repo": "Dammyjay93/interface-design"
-      }
-    },
-    "cli-anything-web": {
-      "source": {
-        "source": "github",
-        "repo": "ItamarZand88/CLI-Anything-WEB"
-      }
-    },
-    "claude-plugins-official": {
-      "source": {
-        "source": "github",
-        "repo": "anthropics/claude-plugins-official"
-      }
-    },
-    "cli-anything": {
-      "source": {
-        "source": "github",
-        "repo": "HKUDS/CLI-Anything"
-      }
-    },
-    "frontend-slides": {
-      "source": {
-        "source": "github",
-        "repo": "zarazhangrui/frontend-slides"
-      }
-    },
-    "browserbase": {
-      "source": {
-        "source": "github",
-        "repo": "browserbase/skills"
-      }
-    },
-    "paper": {
-      "source": {
-        "source": "github",
-        "repo": "paper-design/agent-plugins"
-      }
-    },
-    "claude-hud": {
-      "source": {
-        "source": "github",
-        "repo": "jarrodwatts/claude-hud"
-      }
-    },
-    "openai-codex": {
-      "source": {
-        "source": "github",
-        "repo": "openai/codex-plugin-cc"
-      }
-    },
-    "visualization-skills": {
-      "source": {
-        "source": "github",
-        "repo": "antvis/chart-visualization-skills"
-      }
-    },
-    "cloudflare": {
-      "source": {
-        "source": "github",
-        "repo": "cloudflare/skills"
-      }
-    },
-    "i-have-adhd": {
-      "source": {
-        "source": "github",
-        "repo": "ayghri/i-have-adhd"
-      }
-    },
-    "composio": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/ComposioHQ/composio-plugin-cc.git"
-      }
-    },
-    "impeccable": {
-      "source": {
-        "source": "github",
-        "repo": "pbakaus/impeccable"
-      }
-    },
     "addy-agent-skills": {
       "source": {
         "source": "github",
         "repo": "addyosmani/agent-skills"
-      }
-    },
-    "designer-skills": {
-      "source": {
-        "source": "github",
-        "repo": "Owl-Listener/designer-skills"
-      }
-    },
-    "typesafe-ai": {
-      "source": {
-        "source": "github",
-        "repo": "typesafe-ai/skills"
       }
     },
     "agricidaniel-claude-seo": {
@@ -491,28 +405,28 @@
         "repo": "AgriciDaniel/claude-seo"
       }
     },
-    "posthog": {
-      "source": {
-        "source": "github",
-        "repo": "PostHog/ai-plugin"
-      }
-    },
     "aidojo": {
       "source": {
         "source": "github",
         "repo": "karanb192/awesome-claude-code-mods"
       }
     },
-    "my-claude-code-mods": {
+    "browserbase": {
       "source": {
         "source": "github",
-        "repo": "YeonwooSung/my-claude-code-mods"
+        "repo": "browserbase/skills"
       }
     },
-    "last30days-skill": {
+    "claude-hud": {
       "source": {
         "source": "github",
-        "repo": "mvanhorn/last30days-skill"
+        "repo": "jarrodwatts/claude-hud"
+      }
+    },
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
       }
     },
     "clean-view": {
@@ -521,26 +435,129 @@
         "repo": "skaterino/claude-clean-view"
       }
     },
+    "cli-anything": {
+      "source": {
+        "source": "github",
+        "repo": "HKUDS/CLI-Anything"
+      }
+    },
+    "cli-anything-web": {
+      "source": {
+        "source": "github",
+        "repo": "ItamarZand88/CLI-Anything-WEB"
+      }
+    },
+    "cloudflare": {
+      "source": {
+        "source": "github",
+        "repo": "cloudflare/skills"
+      }
+    },
+    "composio": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/ComposioHQ/composio-plugin-cc.git"
+      }
+    },
+    "designer-skills": {
+      "source": {
+        "source": "github",
+        "repo": "Owl-Listener/designer-skills"
+      }
+    },
+    "frontend-slides": {
+      "source": {
+        "source": "github",
+        "repo": "zarazhangrui/frontend-slides"
+      }
+    },
+    "i-have-adhd": {
+      "source": {
+        "source": "github",
+        "repo": "ayghri/i-have-adhd"
+      }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable"
+      }
+    },
+    "interface-design": {
+      "source": {
+        "source": "github",
+        "repo": "Dammyjay93/interface-design"
+      }
+    },
+    "last30days-skill": {
+      "source": {
+        "source": "github",
+        "repo": "mvanhorn/last30days-skill"
+      }
+    },
+    "my-claude-code-mods": {
+      "source": {
+        "source": "github",
+        "repo": "YeonwooSung/my-claude-code-mods"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    },
     "openrouter": {
       "source": {
         "source": "github",
         "repo": "OpenRouterTeam/skills"
       }
+    },
+    "paper": {
+      "source": {
+        "source": "github",
+        "repo": "paper-design/agent-plugins"
+      }
+    },
+    "posthog": {
+      "source": {
+        "source": "github",
+        "repo": "PostHog/ai-plugin"
+      }
+    },
+    "typesafe-ai": {
+      "source": {
+        "source": "github",
+        "repo": "typesafe-ai/skills"
+      }
+    },
+    "visualization-skills": {
+      "source": {
+        "source": "github",
+        "repo": "antvis/chart-visualization-skills"
+      }
+    },
+    "textfold": {
+      "source": {
+        "source": "github",
+        "repo": "chenxiachan/textfold"
+      }
     }
   },
+  "feedbackDrafts": "notify",
   "effortLevel": "low",
   "modelSettings": {
-    "claude-opus-5": {
-      "effortLevel": "low"
-    },
     "claude-fable-5-1": {
       "effortLevel": "high"
     },
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    },
     "claude-fable-5-2": {
       "effortLevel": "high"
+    },
+    "claude-opus-5": {
+      "effortLevel": "low"
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
     }
   },
   "tui": "default",
@@ -550,10 +567,17 @@
   },
   "skipDangerousModePermissionPrompt": true,
   "editorMode": "vim",
-  "verbose": true,
+  "verbose": false,
   "autoCompactEnabled": true,
   "idleCompaction": false,
   "teammateMode": "auto",
   "agentPushNotifEnabled": true,
-  "voiceEnabled": true
+  "voiceEnabled": true,
+  "pluginConfigs": {
+    "textfold@textfold": {
+      "options": {
+        "level": "Full"
+      }
+    }
+  }
 }
