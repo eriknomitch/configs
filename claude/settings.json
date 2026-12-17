@@ -560,6 +560,13 @@
       "effortLevel": "medium"
     }
   },
+  "pluginConfigs": {
+    "textfold@textfold": {
+      "options": {
+        "level": "Full"
+      }
+    }
+  },
   "tui": "default",
   "voice": {
     "enabled": true,
@@ -568,16 +575,9 @@
   "skipDangerousModePermissionPrompt": true,
   "editorMode": "vim",
   "verbose": false,
-  "autoCompactEnabled": true,
+  "autoCompactEnabled": false,
   "idleCompaction": false,
   "teammateMode": "auto",
   "agentPushNotifEnabled": true,
-  "voiceEnabled": true,
-  "pluginConfigs": {
-    "textfold@textfold": {
-      "options": {
-        "level": "Full"
-      }
-    }
-  }
+  "voiceEnabled": true
 }
