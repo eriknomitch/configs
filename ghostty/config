@@ -5,7 +5,7 @@ auto-update-channel = tip
 # ================================================
 font-family = JetBrainsMono Nerd Font Mono
 font-style = Light
-font-size = 14
+font-size = 13
 adjust-cell-width = 0%
 adjust-cell-height = 0%
 
