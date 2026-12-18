@@ -31,7 +31,8 @@ const RECENT_MESSAGES = 16
 const MAX_CHARS_PER_MESSAGE = 600
 const MAX_FIELD_CHARS = 160
 const GREY = '#303030'
-// The nested view's current step, drawn bold in this color so it stands out from the finished steps.
+// The nested view: the steps sit on a darker grey than the overview row, and the current step is drawn in its own color.
+const STEPS_BG = '#1e1e1e'
 const CURRENT = '#5555FF'
 
 const SYSTEM = `You keep a short overview of a Claude Code session, so the user can glance at it after time away and remember what the session has done and where it is now.
@@ -187,25 +188,34 @@ export const register: Register = on => {
 
     if (showTrail && isNested) {
       const { done, now } = splitTrail(shown.trail)
+      const lineWidth = Math.max(
+        `Session ${shown.overview}`.length,
+        ...done.map(step => 4 + step.length),
+        now === undefined ? 0 : 4 + now.length,
+      )
 
       return (
         <Box flexGrow={1} justifyContent="flex-end">
-          <Box flexDirection="column" borderStyle="round" borderDimColor backgroundColor={GREY} paddingX={1}>
-            <Box>
+          <Box flexDirection="column" borderStyle="round" borderDimColor>
+            <Box backgroundColor={GREY} paddingX={1}>
               {label}
               {overview}
             </Box>
+            {/* A rule under the overview, as wide as the widest line, sets it apart from the steps. */}
+            <Box backgroundColor={STEPS_BG} paddingX={1}>
+              <Text backgroundColor={STEPS_BG} dimColor wrap="truncate-end">{'─'.repeat(lineWidth)}</Text>
+            </Box>
             {done.map((step, i) => (
-              <Box key={`done-${i}`}>
-                <Text backgroundColor={GREY} dimColor>{'  · '}</Text>
-                <Text backgroundColor={GREY} wrap="truncate-end">{step}</Text>
+              <Box key={`done-${i}`} backgroundColor={STEPS_BG} paddingX={1}>
+                <Text backgroundColor={STEPS_BG} dimColor>{'  · '}</Text>
+                <Text backgroundColor={STEPS_BG} wrap="truncate-end">{step}</Text>
               </Box>
             ))}
             {now !== undefined && (
-              <Box key="now">
+              <Box key="now" backgroundColor={STEPS_BG} paddingX={1}>
                 {/* ' -> ' is as wide as '  · ', so the current step's text lines up with the steps above it. */}
-                <Text backgroundColor={GREY} color={CURRENT} bold>{' -> '}</Text>
-                <Text backgroundColor={GREY} color={CURRENT} bold wrap="truncate-end">{now}</Text>
+                <Text backgroundColor={STEPS_BG} color={CURRENT}>{' -> '}</Text>
+                <Text backgroundColor={STEPS_BG} color={CURRENT} wrap="truncate-end">{now}</Text>
               </Box>
             )}
           </Box>

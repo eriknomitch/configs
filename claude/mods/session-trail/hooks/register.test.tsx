@@ -229,8 +229,13 @@ test('nested puts the overview, each finished step and the current step on their
   expect((await ui.find({ type: 'Text', text: /^Checked mod docs$/ }))?.text).toBe('Checked mod docs')
   const current = await ui.find({ type: 'Text', text: /^Working on/ })
   expect(current?.text).toBe('Working on /session-trail skill')
-  // The current step stands out: bold, in its own color.
-  expect(current?.props).toEqual(expect.objectContaining({ color: '#5555FF', bold: true }))
+  // The current step stands out by its color alone, not bold.
+  expect(current?.props).toEqual(expect.objectContaining({ color: '#5555FF' }))
+  expect(current?.props.bold).toBe(undefined)
+  // The overview row sits on a lighter grey than the steps, with a rule between them.
+  expect((await ui.find({ type: 'Text', text: /session-trail mod/ }))?.props.backgroundColor).toBe('#303030')
+  expect((await ui.find({ type: 'Text', text: /^Created mod$/ }))?.props.backgroundColor).toBe('#1e1e1e')
+  expect((await ui.find({ type: 'Text', text: /^─+$/ }))?.text.length).toBe('  · Working on /session-trail skill'.length)
   // Its marker is as wide as a finished step's, so the texts line up.
   expect((await ui.find({ type: 'Text', text: /->/ }))?.text.length).toBe('  · '.length)
 
