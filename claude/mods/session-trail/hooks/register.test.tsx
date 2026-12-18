@@ -254,3 +254,112 @@ test('nested puts the overview, each finished step and the current step on their
   )
   await ui.unmount()
 })
+
+test('the nested box is at most 50 columns wide even when a step is longer and the band has room', async ($, on) => {
+  on('turn.complete', () => ({ text: 'done' }))
+  on('ui.log', () => ({ value: undefined }))
+  on('store.get', (_, e) => ({ value: e.key === 'view' ? 'nested' : undefined }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.messages', () => ({ value: RECENT }))
+  on('model.complete', () =>
+    answer(`OVERVIEW: Writing session-trail mod\nTRAIL: Created mod · ${'Checked a very long list of things '.repeat(3).trim()} -> Working on it`),
+  )
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.turn.complete(TURN)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 200 }, surface: 'terminal' })
+  expect(await eventually(async () => (await ui.find({ type: 'Box', key: 'nested' })) !== undefined)).toBe(true)
+
+  // Even with 200 columns free, the box stops at 50; its rule fills the 46 columns inside the border and padding.
+  expect((await ui.find({ type: 'Box', key: 'nested' }))?.props.width).toBe(50)
+  expect((await ui.find({ type: 'Text', text: /^─+$/ }))?.text.length).toBe(46)
+  await ui.unmount()
+})
+
+const typedColor = (args: string) => ({ ...typed(args), command: 'color' }) as const
+
+test('/color red draws the border and the Session label in red; /color default puts them back to grey and orange', async ($, on) => {
+  on('command.run', { command: 'color' }, () => ({ text: 'ok' }))
+
+  await $.command.run(typedColor('red'))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await eventually(async () => (await ui.find({ type: 'Box', key: 'oneline' }))?.props.borderColor === '#E5534B')).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^Session $/ }))?.props.color).toBe('#E5534B')
+
+  await $.command.run(typedColor('default'))
+  expect(await eventually(async () => (await ui.find({ type: 'Box', key: 'oneline' }))?.props.borderColor === undefined)).toBe(true)
+  expect((await ui.find({ type: 'Box', key: 'oneline' }))?.props.borderDimColor).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^Session $/ }))?.props.color).toBe('claude')
+  await ui.unmount()
+})
+
+test('a bare /color gets one of its 8 colors picked here, so Claude Code and the box show the same one', async ($, on) => {
+  const passed: string[] = []
+  on('command.run', { command: 'color' }, (_, e) => {
+    passed.push(e.args)
+    return { text: 'ok' }
+  })
+
+  await $.command.run(typedColor(''))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+
+  expect(passed.length).toBe(1)
+  expect(['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan']).toContain(passed[0])
+  expect(await eventually(async () => (await ui.find({ type: 'Box', key: 'oneline' }))?.props.borderColor !== undefined)).toBe(true)
+  await ui.unmount()
+})
+
+const startSession = async (
+  $: { session: { start: (e: { cwd: string; surface: 'terminal'; isInteractive: boolean }) => Promise<unknown> } },
+  isInteractive: boolean,
+) => $.session.start({ cwd: '/', surface: 'terminal', isInteractive })
+
+test('an interactive session with no color gets a random one through /color shortly after it starts', async ($, on) => {
+  const passed: string[] = []
+  const delays: number[] = []
+  // Stands for the engine's timer: it fires at once and records the delay asked for.
+  on('clock.after', (_, e) => {
+    delays.push(e.ms)
+    return { value: undefined }
+  })
+  on('store.get', () => ({ value: undefined }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.run', { command: 'color' }, (_, e) => {
+    passed.push(e.args)
+    return { text: 'ok' }
+  })
+
+  await startSession($, true)
+  expect(delays).toEqual([1000])
+  expect(await eventually(async () => passed.length > 0)).toBe(true)
+  expect(['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan']).toContain(passed[0])
+})
+
+test('a headless session, or one that already has a color, runs no /color at start', async ($, on) => {
+  let runs = 0
+  let timers = 0
+  on('clock.after', () => {
+    timers += 1
+    return { value: undefined }
+  })
+  on('store.get', () => ({ value: undefined }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.run', { command: 'color' }, () => {
+    runs += 1
+    return { text: 'ok' }
+  })
+
+  await startSession($, false)
+  expect(timers).toBe(0)
+  expect(runs).toBe(0)
+
+  // An interactive session whose color came back with the transcript (a resume) keeps it.
+  await $.command.run(typedColor('green'))
+  runs = 0
+  await startSession($, true)
+  expect(timers).toBe(0)
+  expect(runs).toBe(0)
+})

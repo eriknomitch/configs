@@ -1,11 +1,12 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionMessage } from 'claude-code'
 
-import type { Mode, Summary, View } from '../types'
+import type { Mode, SessionColor, Summary, View } from '../types'
 
 const summary = atom({ plugin: 'session-trail', key: 'summary' } as const, null as Summary)
 const mode = atom({ plugin: 'session-trail', key: 'mode' } as const, 'full' as Mode)
 const view = atom({ plugin: 'session-trail', key: 'view' } as const, 'oneline' as View)
+const color = atom({ plugin: 'session-trail', key: 'color' } as const, null as SessionColor | 'default' | null)
 
 // Settings are saved in $.store, shared by every session; `mode` and `view` hold this session's copies, which redraw the band.
 const MODE_KEY = 'mode'
@@ -33,7 +34,25 @@ const MAX_FIELD_CHARS = 160
 const GREY = '#303030'
 // The nested view: the steps sit on a darker grey than the overview row, and the current step is drawn in its own color.
 const STEPS_BG = '#1e1e1e'
+// The nested box's widest, border and padding included; a longer line is cut at its edge.
+const NESTED_MAX_WIDTH = 50
 const CURRENT = '#5555FF'
+
+// The colors /color takes (the commands table on code.claude.com), each drawn in a close truecolor shade:
+// Claude Code doesn't give mods the shades it uses for its prompt bar.
+const SESSION_COLORS: Record<SessionColor, string> = {
+  red: '#E5534B',
+  blue: '#539BF5',
+  green: '#57AB5A',
+  yellow: '#C69026',
+  purple: '#986EE2',
+  orange: '#E0823D',
+  pink: '#E275AD',
+  cyan: '#39C5CF',
+}
+const COLOR_NAMES = Object.keys(SESSION_COLORS) as SessionColor[]
+const isSessionColor = (value: unknown): value is SessionColor => COLOR_NAMES.includes(value as SessionColor)
+const randomColor = (): SessionColor => COLOR_NAMES[Math.floor(Math.random() * COLOR_NAMES.length)] ?? 'blue'
 
 const SYSTEM = `You keep a short overview of a Claude Code session, so the user can glance at it after time away and remember what the session has done and where it is now.
 Reply with exactly these two lines and nothing else:
@@ -92,7 +111,28 @@ export const register: Register = on => {
     })
     await syncSettings($)
 
+    // A session with no color yet gets one through /color, so the prompt bar and the box match.
+    // /color can't run while the session is still starting, so it waits a second.
+    if (e.isInteractive && (await read($, color)) === null) {
+      $.clock.after(1000, () => {
+        $.command.run({ command: 'color', args: randomColor() }).catch(err => $.ui.log(`session-trail: ${String(err)}`))
+      })
+    }
+
     return next(e)
+  })
+
+  // Follows /color, typed or run above. A bare /color picks at random; picking here lets the box know the result.
+  on('command.run', { command: 'color' }, async ($, e, next) => {
+    const asked = e.args.trim().toLowerCase()
+    const chosen = asked === '' ? randomColor() : asked
+    const result = await next(chosen === asked ? e : { ...e, args: chosen })
+
+    if (isSessionColor(chosen) || chosen === 'default') {
+      await update($, color, () => chosen, { lasts: 'transcript' })
+    }
+
+    return result
   })
 
   // Answered here, with no Claude turn; the reply is shown to the person and not sent to Claude.
@@ -183,27 +223,29 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
 
     // Before the first summary (a new session, a /clear) the box still shows, as "Session New".
-    const label = <Text backgroundColor={GREY} color="claude" bold>Session </Text>
+    const sessionColor = await read($, color)
+    const accent = isSessionColor(sessionColor) ? SESSION_COLORS[sessionColor] : undefined
+    const label = <Text backgroundColor={GREY} color={accent ?? 'claude'} bold>Session </Text>
     const overview = <Text backgroundColor={GREY} color="white" bold>{shown?.overview ?? 'New'}</Text>
 
     if (showTrail && isNested) {
       const { done, now } = splitTrail(shown.trail)
-      const lineWidth = Math.max(
-        `Session ${shown.overview}`.length,
-        ...done.map(step => 4 + step.length),
-        now === undefined ? 0 : 4 + now.length,
+      // The widest line's text, capped so the box (2 border and 2 padding columns more) fits NESTED_MAX_WIDTH.
+      const textWidth = Math.min(
+        Math.max(`Session ${shown.overview}`.length, ...done.map(step => 4 + step.length), now === undefined ? 0 : 4 + now.length),
+        NESTED_MAX_WIDTH - 4,
       )
 
       return (
         <Box flexGrow={1} justifyContent="flex-end">
-          <Box flexDirection="column" borderStyle="round" borderDimColor>
+          <Box key="nested" width={textWidth + 4} flexDirection="column" borderStyle="round" borderColor={accent} borderDimColor={accent === undefined}>
             <Box backgroundColor={GREY} paddingX={1}>
               {label}
-              {overview}
+              <Text backgroundColor={GREY} color="white" bold wrap="truncate-end">{shown.overview}</Text>
             </Box>
             {/* A rule under the overview, as wide as the widest line, sets it apart from the steps. */}
             <Box backgroundColor={STEPS_BG} paddingX={1}>
-              <Text backgroundColor={STEPS_BG} dimColor wrap="truncate-end">{'─'.repeat(lineWidth)}</Text>
+              <Text backgroundColor={STEPS_BG} dimColor>{'─'.repeat(textWidth)}</Text>
             </Box>
             {done.map((step, i) => (
               <Box key={`done-${i}`} backgroundColor={STEPS_BG} paddingX={1}>
@@ -225,7 +267,7 @@ export const register: Register = on => {
 
     return (
       <Box flexGrow={1} justifyContent="flex-end">
-        <Box borderStyle="round" borderDimColor backgroundColor={GREY} paddingX={1}>
+        <Box key="oneline" borderStyle="round" borderColor={accent} borderDimColor={accent === undefined} backgroundColor={GREY} paddingX={1}>
           {label}
           {overview}
           {showTrail && <Text backgroundColor={GREY} dimColor> · </Text>}
