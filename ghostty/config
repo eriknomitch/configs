@@ -8,6 +8,7 @@ font-style = Light
 font-size = 13
 adjust-cell-width = 0%
 adjust-cell-height = 0%
+alpha-blending = linear-corrected
 
 # ================================================
 # COLOR SCHEME (from iTerm2 profile)
