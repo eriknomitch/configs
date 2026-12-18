@@ -26,10 +26,9 @@ Applies to anything another person or agent will read: replies to me, messages t
 These rules favor caution over speed. For trivial tasks, use judgment.
 
 ## Before coding
-- State assumptions explicitly. If uncertain, ask.
+- State assumptions explicitly. If something is unclear, stop, name what is unclear, and ask.
 - If a request has more than one reasonable interpretation, present them instead of picking one without saying so.
 - If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop, name what is unclear, and ask.
 
 ## Simplicity
 - Write the minimum code that solves the problem. No features, single-use abstractions, or configurability beyond what was asked.
