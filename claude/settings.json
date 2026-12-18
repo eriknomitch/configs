@@ -563,7 +563,7 @@
   },
   "tui": "default",
   "voice": {
-    "enabled": true,
+    "enabled": false,
     "mode": "hold"
   },
   "skipDangerousModePermissionPrompt": true,
@@ -573,6 +573,5 @@
   "idleCompaction": false,
   "teammateMode": "auto",
   "agentPushNotifEnabled": true,
-  "voiceEnabled": true,
-  "fastMode": true
+  "voiceEnabled": false
 }
