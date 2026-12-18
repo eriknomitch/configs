@@ -141,6 +141,8 @@ This repo also publishes the user's global Claude Code config to `~/.claude/` vi
 
 The status line comes from the claude-hud plugin (the `statusLine` command in `settings.json`), not from a script in this repo.
 
+`claude/mods/session-trail/` is a Claude Code mod (a hooks module) that shows a summary of the session above the prompt (a short overview, then a trail of steps), rewritten by Haiku after each turn. It is not symlinked: `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of `settings.json` loads it from this repo in every session. Check it with `claude plugin validate claude/mods/session-trail` and `claude plugin test claude/mods/session-trail`.
+
 Editing files in `claude/` updates the live config (no copy step). `claude/settings.json.backup` is a manual snapshot, not symlinked.
 
 ## Modification Patterns

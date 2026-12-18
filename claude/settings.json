@@ -1,6 +1,7 @@
 {
   "env": {
     "_ZO_DOCTOR": "0",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.configs/claude/mods/session-trail",
     "CLAUDE_CODE_SHELL": "/opt/homebrew/bin/zsh",
     "CLAUDE_SEO_DATA_DIR": "/Users/erik/.claude/plugins/data/claude-seo-agricidaniel-claude-seo",
     "FORCE_AUTOUPDATE_PLUGINS": "1",
@@ -373,7 +374,7 @@
     "i-have-adhd@i-have-adhd": true,
     "interaction-design@designer-skills": false,
     "interface-design@interface-design": false,
-    "mod-finder@aidojo": false,
+    "mod-finder@aidojo": true,
     "obsidian@obsidian-skills": false,
     "paper-desktop@paper": false,
     "posthog@posthog": false,

@@ -1,0 +1,6 @@
+{
+  "name": "session-trail",
+  "version": "0.1.0",
+  "description": "A one-line trail above the prompt of what this session has worked on, rewritten by Haiku after each turn",
+  "types": "./types/index.d.ts"
+}
