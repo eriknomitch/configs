@@ -169,10 +169,11 @@ test('/session-trail basic hides the trail at once and saves the mode for every 
   await ui.unmount()
 })
 
-test('a mode another session saved applies when this session starts, and the command is registered', async ($, on) => {
+test('settings another session saved apply when this session starts, and the command is registered', async ($, on) => {
   const registered: string[] = []
+  const saved: Record<string, string> = { mode: 'basic', view: 'nested' }
 
-  on('store.get', (_, e) => ({ value: e.key === 'mode' ? 'basic' : undefined }))
+  on('store.get', (_, e) => ({ value: saved[e.key] }))
   on('command.register', (_, e) => {
     registered.push(e.name)
     return { value: { command: e.name } }
@@ -183,10 +184,10 @@ test('a mode another session saved applies when this session starts, and the com
   const status = await $.command.run(typed(''))
 
   expect(registered).toEqual(['session-trail'])
-  expect(status.text).toContain('Session box mode: basic.')
+  expect(status.text).toContain('Session box: basic, nested.')
 })
 
-test('an unknown option keeps the mode and prints the usage', async ($, on) => {
+test('an unknown word saves nothing, even next to a known one, and prints the usage', async ($, on) => {
   let writes = 0
 
   on('store.set', () => {
@@ -194,10 +195,57 @@ test('an unknown option keeps the mode and prints the usage', async ($, on) => {
     return { value: undefined }
   })
 
-  const reply = await $.command.run(typed('compact'))
+  const reply = await $.command.run(typed('nested compact'))
 
   expect(reply.text).toContain('Unknown option "compact"')
-  expect(reply.text).toContain('Session box mode: full.')
-  expect(reply.text).toContain('/session-trail basic')
+  expect(reply.text).toContain('Session box: full, oneline.')
+  expect(reply.text).toContain('/session-trail full nested')
   expect(writes).toBe(0)
+})
+
+test('nested puts the overview, each finished step and the current step on their own lines; oneline joins them again', async ($, on) => {
+  const saved: unknown[] = []
+
+  on('turn.complete', () => ({ text: 'done' }))
+  on('ui.log', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', (_, e) => {
+    saved.push([e.key, e.value])
+    return { value: undefined }
+  })
+  on('session.messages', () => ({ value: RECENT }))
+  on('model.complete', () =>
+    answer('OVERVIEW: Writing session-trail mod\nTRAIL: Created mod · Checked mod docs -> Working on /session-trail skill'),
+  )
+
+  await $.turn.complete(TURN)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await eventually(() => showsTrail(ui, /Created mod/))).toBe(true)
+
+  await $.command.run(typed('nested'))
+  expect(saved).toEqual([['view', 'nested']])
+  // Each step is its own piece of text, so the band draws it on its own line.
+  expect(await eventually(async () => (await ui.find({ type: 'Text', text: /^Created mod$/ })) !== undefined)).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^Checked mod docs$/ }))?.text).toBe('Checked mod docs')
+  const current = await ui.find({ type: 'Text', text: /^Working on/ })
+  expect(current?.text).toBe('Working on /session-trail skill')
+  // The current step stands out: bold, in its own color.
+  expect(current?.props).toEqual(expect.objectContaining({ color: '#5555FF', bold: true }))
+  // Its marker is as wide as a finished step's, so the texts line up.
+  expect((await ui.find({ type: 'Text', text: /->/ }))?.text.length).toBe('  · '.length)
+
+  // basic still shows the overview alone in the nested view.
+  await $.command.run(typed('basic'))
+  expect(await eventually(async () => !(await showsTrail(ui, /Created mod/)))).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /Writing session-trail mod/ }))?.text).toBe('Writing session-trail mod')
+
+  // Both words in one command; oneline brings back the trail as one piece of text.
+  const reply = await $.command.run(typed('full oneline'))
+  expect(reply.text).toContain('Session box: full, oneline.')
+  expect(saved.slice(-2)).toEqual([['mode', 'full'], ['view', 'oneline']])
+  expect(await eventually(async () => (await ui.find({ type: 'Text', text: /^Created mod ·/ })) !== undefined)).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^Created mod ·/ }))?.text).toBe(
+    'Created mod · Checked mod docs -> Working on /session-trail skill',
+  )
+  await ui.unmount()
 })

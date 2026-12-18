@@ -1,28 +1,38 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionMessage } from 'claude-code'
 
-import type { Mode, Summary } from '../types'
+import type { Mode, Summary, View } from '../types'
 
 const summary = atom({ plugin: 'session-trail', key: 'summary' } as const, null as Summary)
 const mode = atom({ plugin: 'session-trail', key: 'mode' } as const, 'full' as Mode)
+const view = atom({ plugin: 'session-trail', key: 'view' } as const, 'oneline' as View)
 
-// The mode is saved in $.store, shared by every session; `mode` holds this session's copy, which redraws the band.
+// Settings are saved in $.store, shared by every session; `mode` and `view` hold this session's copies, which redraw the band.
 const MODE_KEY = 'mode'
+const VIEW_KEY = 'view'
 const isMode = (value: unknown): value is Mode => value === 'basic' || value === 'full'
+const isView = (value: unknown): value is View => value === 'oneline' || value === 'nested'
 
-const syncMode = async ($: EngineInterface) => {
-  const saved = await $.store.get(MODE_KEY)
-  if (isMode(saved)) {
-    await update($, mode, () => saved)
+const syncSettings = async ($: EngineInterface) => {
+  const savedMode = await $.store.get(MODE_KEY)
+  if (isMode(savedMode)) {
+    await update($, mode, () => savedMode)
+  }
+  const savedView = await $.store.get(VIEW_KEY)
+  if (isView(savedView)) {
+    await update($, view, () => savedView)
   }
 }
 
-const USAGE = 'Use /session-trail basic (overview only) or /session-trail full (overview and trail).'
+const USAGE =
+  'Use /session-trail with basic (overview only) or full (overview and trail), and oneline (trail on one line) or nested (one step per line), e.g. /session-trail full nested.'
 
 const RECENT_MESSAGES = 16
 const MAX_CHARS_PER_MESSAGE = 600
 const MAX_FIELD_CHARS = 160
 const GREY = '#303030'
+// The nested view's current step, drawn bold in this color so it stands out from the finished steps.
+const CURRENT = '#5555FF'
 
 const SYSTEM = `You keep a short overview of a Claude Code session, so the user can glance at it after time away and remember what the session has done and where it is now.
 Reply with exactly these two lines and nothing else:
@@ -61,35 +71,52 @@ const field = (reply: string, name: string): string => {
   return found.trim().replace(/^["']|["']$/g, '').slice(0, MAX_FIELD_CHARS)
 }
 
+// "A · B -> Working on C" as its finished steps and its current step.
+const splitTrail = (trail: string): { done: string[]; now: string | undefined } => {
+  const parts = trail.split(' -> ')
+  const now = parts.length > 1 ? parts.pop() : undefined
+  const done = parts.flatMap(part => part.split(' · ')).map(step => step.trim()).filter(step => step !== '')
+
+  return { done, now }
+}
+
 export const register: Register = on => {
   let running: AbortController | null = null
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'session-trail',
-      description: 'Show the session box as the overview only (basic) or with the trail (full)',
-      argumentHint: 'basic | full',
+      description: 'Session box: overview only (basic) or with the trail (full); trail on one line (oneline) or one step per line (nested)',
+      argumentHint: 'basic | full | oneline | nested',
     })
-    await syncMode($)
+    await syncSettings($)
 
     return next(e)
   })
 
   // Answered here, with no Claude turn; the reply is shown to the person and not sent to Claude.
   on('command.run', { command: 'session-trail' }, async ($, e) => {
-    const asked = e.args.trim()
-    if (isMode(asked)) {
-      await $.store.set(MODE_KEY, asked)
-      await update($, mode, () => asked)
-      const what = asked === 'basic' ? 'the overview only' : 'the overview and the trail'
+    const words = e.args.trim().split(/\s+/).filter(word => word !== '')
+    const unknown = words.filter(word => !isMode(word) && !isView(word))
 
-      return { text: `Session box now shows ${what}, in every session.`, isTextDisplayOnly: true }
+    // Nothing is saved unless every word is known, so a typo changes nothing.
+    if (words.length > 0 && unknown.length === 0) {
+      for (const word of words) {
+        if (isMode(word)) {
+          await $.store.set(MODE_KEY, word)
+          await update($, mode, () => word)
+        } else if (isView(word)) {
+          await $.store.set(VIEW_KEY, word)
+          await update($, view, () => word)
+        }
+      }
+
+      return { text: `Session box: ${await read($, mode)}, ${await read($, view)}. Saved for every session.`, isTextDisplayOnly: true }
     }
 
-    const current = await read($, mode)
-    const unknown = asked === '' ? '' : `Unknown option "${asked}". `
+    const note = unknown.length > 0 ? `Unknown option ${unknown.map(word => `"${word}"`).join(', ')}. ` : ''
 
-    return { text: `${unknown}Session box mode: ${current}. ${USAGE}`, isTextDisplayOnly: true }
+    return { text: `${note}Session box: ${await read($, mode)}, ${await read($, view)}. ${USAGE}`, isTextDisplayOnly: true }
   })
 
   on('turn.complete', ($, e, next) => {
@@ -97,8 +124,8 @@ export const register: Register = on => {
       return next(e)
     }
 
-    // Picks up a mode another session saved since this one last read it.
-    syncMode($).catch(err => $.ui.log(`session-trail: ${String(err)}`))
+    // Picks up settings another session saved since this one last read them.
+    syncSettings($).catch(err => $.ui.log(`session-trail: ${String(err)}`))
 
     running?.abort()
     const stop = new AbortController()
@@ -147,6 +174,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const shown = await read($, summary)
     const showTrail = shown !== null && (await read($, mode)) === 'full'
+    const isNested = (await read($, view)) === 'nested'
     if (e.props.hasSurvey) {
       return next(e)
     }
@@ -154,11 +182,42 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
 
     // Before the first summary (a new session, a /clear) the box still shows, as "Session New".
+    const label = <Text backgroundColor={GREY} color="claude" bold>Session </Text>
+    const overview = <Text backgroundColor={GREY} color="white" bold>{shown?.overview ?? 'New'}</Text>
+
+    if (showTrail && isNested) {
+      const { done, now } = splitTrail(shown.trail)
+
+      return (
+        <Box flexGrow={1} justifyContent="flex-end">
+          <Box flexDirection="column" borderStyle="round" borderDimColor backgroundColor={GREY} paddingX={1}>
+            <Box>
+              {label}
+              {overview}
+            </Box>
+            {done.map((step, i) => (
+              <Box key={`done-${i}`}>
+                <Text backgroundColor={GREY} dimColor>{'  · '}</Text>
+                <Text backgroundColor={GREY} wrap="truncate-end">{step}</Text>
+              </Box>
+            ))}
+            {now !== undefined && (
+              <Box key="now">
+                {/* ' -> ' is as wide as '  · ', so the current step's text lines up with the steps above it. */}
+                <Text backgroundColor={GREY} color={CURRENT} bold>{' -> '}</Text>
+                <Text backgroundColor={GREY} color={CURRENT} bold wrap="truncate-end">{now}</Text>
+              </Box>
+            )}
+          </Box>
+        </Box>
+      )
+    }
+
     return (
       <Box flexGrow={1} justifyContent="flex-end">
         <Box borderStyle="round" borderDimColor backgroundColor={GREY} paddingX={1}>
-          <Text backgroundColor={GREY} color="claude" bold>Session </Text>
-          <Text backgroundColor={GREY} color="white" bold>{shown?.overview ?? 'New'}</Text>
+          {label}
+          {overview}
           {showTrail && <Text backgroundColor={GREY} dimColor> · </Text>}
           {showTrail && <Text backgroundColor={GREY} wrap="truncate-end">{shown.trail}</Text>}
         </Box>
