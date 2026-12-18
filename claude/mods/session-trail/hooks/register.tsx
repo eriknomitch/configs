@@ -1,26 +1,44 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, SessionMessage } from 'claude-code'
+import type { EngineInterface, Register, SessionMessage } from 'claude-code'
 
-import type { Summary } from '../types'
+import type { Mode, Summary } from '../types'
 
 const summary = atom({ plugin: 'session-trail', key: 'summary' } as const, null as Summary)
+const mode = atom({ plugin: 'session-trail', key: 'mode' } as const, 'full' as Mode)
+
+// The mode is saved in $.store, shared by every session; `mode` holds this session's copy, which redraws the band.
+const MODE_KEY = 'mode'
+const isMode = (value: unknown): value is Mode => value === 'basic' || value === 'full'
+
+const syncMode = async ($: EngineInterface) => {
+  const saved = await $.store.get(MODE_KEY)
+  if (isMode(saved)) {
+    await update($, mode, () => saved)
+  }
+}
+
+const USAGE = 'Use /session-trail basic (overview only) or /session-trail full (overview and trail).'
 
 const RECENT_MESSAGES = 16
 const MAX_CHARS_PER_MESSAGE = 600
 const MAX_FIELD_CHARS = 160
 const GREY = '#303030'
 
-const SYSTEM = `You keep a short summary of what a Claude Code session is working on, so the user can glance at it after time away and remember.
+const SYSTEM = `You keep a short overview of a Claude Code session, so the user can glance at it after time away and remember what the session has done and where it is now.
 Reply with exactly these two lines and nothing else:
-OVERVIEW: <what the whole session is for, in 2 to 6 words, like "Custom session-trail mod">
-TRAIL: <the steps taken toward it>
+OVERVIEW: <what the whole session is for>
+TRAIL: <milestones done so far, then the current step>
 Rules for OVERVIEW:
-- Name the goal of the whole session, not the latest step.
-- Keep the current overview unless the session's goal has clearly changed.
+- 2 to 6 words starting with a verb ending in -ing, like "Writing session-trail mod".
+- Name the goal of the whole session, not the latest step. Keep the current overview unless the session's goal has clearly changed.
 Rules for TRAIL:
-- Each step is a short verb phrase, like "Using mod-finder for status mod". Join steps with " -> ".
-- Keep the earlier steps of the current trail. Add a step only when the work moved to something new; otherwise reword the last step if it is no longer accurate.
-- At most 4 steps and 120 characters. Drop the oldest steps first.
+- Format: <milestone> · <milestone> · <milestone> -> Working on <current step>
+- Example: Created mod · UI decisions made · Checked mod docs -> Working on /session-trail skill
+- A milestone is a finished piece of work in 2 to 4 words, in the past tense. Leave out commit hashes, file names and single commands; fold small steps into the milestone they belong to.
+- Keep the work recorded in the current trail, but rewrite any of its steps that break these rules (a commit hash, a file name, a single command, not past tense). Add a milestone only when a piece of work is finished.
+- At most 4 milestones. When there would be more, merge the oldest two into one broader milestone.
+- The step in progress, or the one worked on most recently, comes last as "Working on <what>".
+- At most 120 characters.
 No quotes and no trailing period on either line.`
 
 const describe = (m: SessionMessage): string | null => {
@@ -46,10 +64,41 @@ const field = (reply: string, name: string): string => {
 export const register: Register = on => {
   let running: AbortController | null = null
 
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'session-trail',
+      description: 'Show the session box as the overview only (basic) or with the trail (full)',
+      argumentHint: 'basic | full',
+    })
+    await syncMode($)
+
+    return next(e)
+  })
+
+  // Answered here, with no Claude turn; the reply is shown to the person and not sent to Claude.
+  on('command.run', { command: 'session-trail' }, async ($, e) => {
+    const asked = e.args.trim()
+    if (isMode(asked)) {
+      await $.store.set(MODE_KEY, asked)
+      await update($, mode, () => asked)
+      const what = asked === 'basic' ? 'the overview only' : 'the overview and the trail'
+
+      return { text: `Session box now shows ${what}, in every session.`, isTextDisplayOnly: true }
+    }
+
+    const current = await read($, mode)
+    const unknown = asked === '' ? '' : `Unknown option "${asked}". `
+
+    return { text: `${unknown}Session box mode: ${current}. ${USAGE}`, isTextDisplayOnly: true }
+  })
+
   on('turn.complete', ($, e, next) => {
     if (e.agentId !== undefined) {
       return next(e)
     }
+
+    // Picks up a mode another session saved since this one last read it.
+    syncMode($).catch(err => $.ui.log(`session-trail: ${String(err)}`))
 
     running?.abort()
     const stop = new AbortController()
@@ -97,6 +146,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const shown = await read($, summary)
+    const showTrail = shown !== null && (await read($, mode)) === 'full'
     if (e.props.hasSurvey) {
       return next(e)
     }
@@ -109,8 +159,8 @@ export const register: Register = on => {
         <Box borderStyle="round" borderDimColor backgroundColor={GREY} paddingX={1}>
           <Text backgroundColor={GREY} color="claude" bold>Session </Text>
           <Text backgroundColor={GREY} color="white" bold>{shown?.overview ?? 'New'}</Text>
-          {shown !== null && <Text backgroundColor={GREY} dimColor> · </Text>}
-          {shown !== null && <Text backgroundColor={GREY} wrap="truncate-end">{shown.trail}</Text>}
+          {showTrail && <Text backgroundColor={GREY} dimColor> · </Text>}
+          {showTrail && <Text backgroundColor={GREY} wrap="truncate-end">{shown.trail}</Text>}
         </Box>
       </Box>
     )

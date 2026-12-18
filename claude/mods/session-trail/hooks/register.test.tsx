@@ -60,6 +60,7 @@ test('after a main-thread turn, Haiku writes the overview and trail from the rec
 
   on('turn.complete', () => ({ text: 'done' }))
   on('ui.log', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
   on('session.messages', () => ({ value: RECENT }))
   on('model.complete', (_, e) => {
     prompts.push(String(e.prompt))
@@ -98,6 +99,7 @@ test('a reply without both lines keeps the old summary and logs why', async ($, 
     logs.push(String(e.text))
     return { value: undefined }
   })
+  on('store.get', () => ({ value: undefined }))
   on('session.messages', () => ({ value: RECENT }))
   on('model.complete', () => answer(replies.shift() ?? ''))
 
@@ -127,4 +129,75 @@ test("a subagent's turn does not call Haiku", async ($, on) => {
   await sleep(300)
 
   expect(calls).toBe(0)
+})
+
+// A command typed by the person at the terminal's prompt.
+const typed = (args: string) =>
+  ({ command: 'session-trail', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } }) as const
+
+const showsTrail = async (ui: { find: (q: { type: string; text: RegExp }) => Promise<unknown> }, trail: RegExp) =>
+  (await ui.find({ type: 'Text', text: trail })) !== undefined
+
+test('/session-trail basic hides the trail at once and saves the mode for every session; full brings the trail back', async ($, on) => {
+  const saved: unknown[] = []
+
+  on('turn.complete', () => ({ text: 'done' }))
+  on('ui.log', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', (_, e) => {
+    saved.push([e.key, e.value])
+    return { value: undefined }
+  })
+  on('session.messages', () => ({ value: RECENT }))
+  on('model.complete', () => answer('OVERVIEW: Custom session-trail mod\nTRAIL: Building the mod'))
+
+  await $.turn.complete(TURN)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await eventually(() => showsTrail(ui, /Building the mod/))).toBe(true)
+
+  const basic = await $.command.run(typed('basic'))
+  // The reply is for the person; Claude never reads it, so no turn or tokens are spent.
+  expect(basic.isTextDisplayOnly).toBe(true)
+  expect(saved).toEqual([['mode', 'basic']])
+  expect(await eventually(async () => !(await showsTrail(ui, /Building the mod/)))).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /session-trail mod/ }))?.text).toBe('Custom session-trail mod')
+  expect(await ui.find({ type: 'Text', text: /·/ })).toBe(undefined)
+
+  await $.command.run(typed('full'))
+  expect(saved.at(-1)).toEqual(['mode', 'full'])
+  expect(await eventually(() => showsTrail(ui, /Building the mod/))).toBe(true)
+  await ui.unmount()
+})
+
+test('a mode another session saved applies when this session starts, and the command is registered', async ($, on) => {
+  const registered: string[] = []
+
+  on('store.get', (_, e) => ({ value: e.key === 'mode' ? 'basic' : undefined }))
+  on('command.register', (_, e) => {
+    registered.push(e.name)
+    return { value: { command: e.name } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const status = await $.command.run(typed(''))
+
+  expect(registered).toEqual(['session-trail'])
+  expect(status.text).toContain('Session box mode: basic.')
+})
+
+test('an unknown option keeps the mode and prints the usage', async ($, on) => {
+  let writes = 0
+
+  on('store.set', () => {
+    writes += 1
+    return { value: undefined }
+  })
+
+  const reply = await $.command.run(typed('compact'))
+
+  expect(reply.text).toContain('Unknown option "compact"')
+  expect(reply.text).toContain('Session box mode: full.')
+  expect(reply.text).toContain('/session-trail basic')
+  expect(writes).toBe(0)
 })
