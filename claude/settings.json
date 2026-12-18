@@ -363,7 +363,6 @@
     "cloudflare@cloudflare": false,
     "code-simplifier@claude-plugins-official": false,
     "codex@openai-codex": true,
-    "composio@composio": true,
     "decision-ledger@my-claude-code-mods": true,
     "design-ops@designer-skills": false,
     "design-research@designer-skills": false,
@@ -451,12 +450,6 @@
       "source": {
         "source": "github",
         "repo": "cloudflare/skills"
-      }
-    },
-    "composio": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/ComposioHQ/composio-plugin-cc.git"
       }
     },
     "designer-skills": {

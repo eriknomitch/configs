@@ -1877,12 +1877,6 @@ export PATH="/Users/erik/.bun/bin:$PATH"
 unalias br 2>/dev/null  # br installer - remove conflicting alias
 export PATH="/opt/homebrew/opt/postgresql@17/bin:$PATH"
 
-# Composio CLI
-if [[ -d "$HOME/.composio" ]]; then
-  export COMPOSIO_INSTALL_DIR="$HOME/.composio"
-  export PATH="$COMPOSIO_INSTALL_DIR:$PATH"
-fi
-
 # ------------------------------------------------
 # STRIPMETA --------------------------------------
 # ------------------------------------------------
